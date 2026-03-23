@@ -1,0 +1,917 @@
+
+html_content = '''<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WinRAR - Mapa Conceptual con Conexiones</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #333;
+            overflow-x: hidden;
+        }
+
+        /* Fondo animado */
+        .bubbles {
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .bubble {
+            position: absolute;
+            bottom: -100px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 50%;
+            animation: rise 15s infinite ease-in;
+        }
+
+        @keyframes rise {
+            0% { bottom: -100px; transform: translateX(0); }
+            50% { transform: translateX(100px); }
+            100% { bottom: 1080px; transform: translateX(-200px); }
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            padding: 30px 20px;
+            color: white;
+            animation: fadeInDown 1s ease;
+            position: relative;
+            z-index: 20;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(255,255,255,0.5);
+        }
+
+        .header .subtitle {
+            font-size: 1.2rem;
+            color: #a0d2eb;
+            font-weight: 300;
+        }
+
+        .header .badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #e94560 0%, #ff6b6b 100%);
+            color: white;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        /* SVG Container para líneas */
+        .svg-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .connection-line {
+            stroke: rgba(255,255,255,0.6);
+            stroke-width: 3;
+            fill: none;
+            stroke-linecap: round;
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+            animation: drawLine 2s ease forwards;
+        }
+
+        @keyframes drawLine {
+            to { stroke-dashoffset: 0; }
+        }
+
+        /* Layout del mapa conceptual */
+        .map-layout {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 100px;
+            padding: 20px;
+            margin-top: 30px;
+        }
+
+        /* Nodo Central */
+        .center-node {
+            background: linear-gradient(135deg, #e94560 0%, #c73e54 100%);
+            color: white;
+            padding: 30px 60px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(233,69,96,0.4), 0 0 0 4px rgba(255,255,255,0.3);
+            position: relative;
+            z-index: 20;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            animation: pulse 2s infinite;
+        }
+
+        .center-node:hover {
+            transform: scale(1.05);
+        }
+
+        .center-node h2 {
+            font-size: 2.5rem;
+            margin-bottom: 5px;
+        }
+
+        .center-node p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        /* Puntos de conexión */
+        .connection-point {
+            width: 14px;
+            height: 14px;
+            background: white;
+            border: 3px solid rgba(255,255,255,0.8);
+            border-radius: 50%;
+            position: absolute;
+            z-index: 15;
+            box-shadow: 0 0 15px rgba(255,255,255,0.8);
+        }
+
+        .point-bottom { bottom: -7px; left: 50%; transform: translateX(-50%); }
+        .point-top { top: -7px; left: 50%; transform: translateX(-50%); }
+
+        /* Nivel 1 */
+        .level-1 {
+            display: flex;
+            justify-content: center;
+            gap: 60px;
+            width: 100%;
+            position: relative;
+            z-index: 20;
+            flex-wrap: wrap;
+        }
+
+        /* Nivel 2 */
+        .level-2 {
+            display: flex;
+            justify-content: center;
+            gap: 60px;
+            width: 100%;
+            position: relative;
+            z-index: 20;
+            flex-wrap: wrap;
+        }
+
+        /* Tarjetas de concepto */
+        .concept-card {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            width: 300px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+            position: relative;
+            border-top: 6px solid var(--card-color);
+            animation: fadeInUp 0.8s ease forwards;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .concept-card:nth-child(1) { animation-delay: 0.2s; }
+        .concept-card:nth-child(2) { animation-delay: 0.4s; }
+        .concept-card:nth-child(3) { animation-delay: 0.6s; }
+
+        .concept-card:hover {
+            transform: translateY(-10px) scale(1.02);
+            box-shadow: 0 25px 50px rgba(0,0,0,0.4);
+        }
+
+        /* Colores por categoría */
+        .download { --card-color: #3498db; --card-light: #5dade2; }
+        .compress { --card-color: #e74c3c; --card-light: #ec7063; }
+        .protect { --card-color: #27ae60; --card-light: #52be80; }
+        .password { --card-color: #9b59b6; --card-light: #af7ac5; }
+        .extract { --card-color: #f39c12; --card-light: #f5b041; }
+        .tips { --card-color: #1abc9c; --card-light: #48c9b0; }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .card-icon {
+            font-size: 2.5rem;
+        }
+
+        .card-title {
+            font-size: 1.4rem;
+            color: #2c3e50;
+            font-weight: 700;
+        }
+
+        .card-content {
+            color: #555;
+            line-height: 1.6;
+        }
+
+        .card-content ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .card-content li {
+            padding: 8px 0;
+            padding-left: 25px;
+            position: relative;
+            transition: all 0.2s;
+            border-radius: 8px;
+            margin: 5px 0;
+        }
+
+        .card-content li:hover {
+            background: #f8f9fa;
+            color: var(--card-color);
+            transform: translateX(5px);
+        }
+
+        .card-content li::before {
+            content: '▸';
+            position: absolute;
+            left: 0;
+            color: var(--card-color);
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .highlight-box {
+            background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);
+            border-left: 4px solid #f39c12;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 12px 0;
+            font-size: 0.9rem;
+        }
+
+        .warning-box {
+            background: linear-gradient(135deg, #f8d7da 0%, #f5b7b1 100%);
+            border-left: 4px solid #e74c3c;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 12px 0;
+            font-size: 0.9rem;
+        }
+
+        .success-box {
+            background: linear-gradient(135deg, #d4edda 0%, #a9dfbf 100%);
+            border-left: 4px solid #27ae60;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 12px 0;
+            font-size: 0.9rem;
+        }
+
+        /* Sección de pasos */
+        .steps-section {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            margin: 60px auto;
+            max-width: 900px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.3);
+            position: relative;
+            z-index: 20;
+        }
+
+        .steps-title {
+            text-align: center;
+            font-size: 2rem;
+            color: #2c3e50;
+            margin-bottom: 30px;
+        }
+
+        .step-item {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .step-item:hover {
+            background: #e9ecef;
+            transform: translateX(10px);
+        }
+
+        .step-number {
+            background: linear-gradient(135deg, #e94560 0%, #c73e54 100%);
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .step-content h3 {
+            color: #2c3e50;
+            margin-bottom: 8px;
+        }
+
+        .step-content p {
+            color: #666;
+            line-height: 1.5;
+        }
+
+        /* Tabla */
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .comparison-table th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            text-align: left;
+        }
+
+        .comparison-table td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .comparison-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        /* Botones */
+        .action-button {
+            display: inline-block;
+            background: linear-gradient(135deg, #e94560 0%, #c73e54 100%);
+            color: white;
+            padding: 15px 40px;
+            border-radius: 30px;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 1.1rem;
+            margin: 20px 10px;
+            transition: all 0.3s;
+            box-shadow: 0 10px 20px rgba(233,69,96,0.3);
+            border: none;
+            cursor: pointer;
+        }
+
+        .action-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 30px rgba(233,69,96,0.4);
+        }
+
+        .button-container {
+            text-align: center;
+            margin: 40px 0;
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 40px 20px;
+            color: rgba(255,255,255,0.7);
+            margin-top: 60px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+
+        /* Popup */
+        .detail-popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+            z-index: 1000;
+            max-width: 500px;
+            width: 90%;
+            transition: transform 0.3s ease;
+        }
+
+        .detail-popup.active {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .popup-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 999;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s;
+        }
+
+        .popup-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #999;
+        }
+
+        /* Animaciones */
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 20px 40px rgba(233,69,96,0.4), 0 0 0 4px rgba(255,255,255,0.2); }
+            50% { box-shadow: 0 20px 40px rgba(233,69,96,0.6), 0 0 0 8px rgba(255,255,255,0.1); }
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .level-1, .level-2 { gap: 30px; }
+            .concept-card { width: 280px; }
+        }
+
+        @media (max-width: 768px) {
+            .header h1 { font-size: 2rem; }
+            .center-node h2 { font-size: 1.8rem; }
+            .concept-card { width: 100%; max-width: 350px; }
+            .level-1, .level-2 { flex-direction: column; align-items: center; }
+            .map-layout { gap: 60px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Burbujas de fondo -->
+    <div class="bubbles" id="bubbles"></div>
+
+    <!-- SVG para líneas de conexión -->
+    <svg class="svg-container" id="svgLines">
+        <!-- Líneas desde WinRAR (centro) a Nivel 1 -->
+        <line class="connection-line" id="line1" x1="50%" y1="280" x2="20%" y2="450" />
+        <line class="connection-line" id="line2" x1="50%" y1="280" x2="50%" y2="450" />
+        <line class="connection-line" id="line3" x1="50%" y1="280" x2="80%" y2="450" />
+        
+        <!-- Líneas desde Nivel 1 a Nivel 2 (conectando conceptualmente) -->
+        <!-- Download -> Password -->
+        <line class="connection-line" id="line4" x1="20%" y1="750" x2="15%" y2="900" />
+        <!-- Compress -> Extract -->
+        <line class="connection-line" id="line5" x1="50%" y1="750" x2="50%" y2="900" />
+        <!-- Protect -> Tips -->
+        <line class="connection-line" id="line6" x1="80%" y1="750" x2="85%" y2="900" />
+    </svg>
+
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>📦 WinRAR 🔒</h1>
+            <p class="subtitle">Protege tus archivos de otras secciones</p>
+            <div class="badge">Mapa Conceptual Interactivo</div>
+        </div>
+
+        <!-- Layout del Mapa Conceptual -->
+        <div class="map-layout">
+            <!-- Nodo Central -->
+            <div class="center-node" id="winrarCenter" onclick="showDetail('WinRAR', 'Programa de compresión que reduce el tamaño de archivos y permite protegerlos con contraseña. Es como una maleta con candado: guardas tus cosas, las comprimes y pones llave para que nadie más las vea.')">
+                <h2>WINRAR</h2>
+                <p>Compresión + Seguridad</p>
+                <div class="connection-point point-bottom"></div>
+            </div>
+
+            <!-- Nivel 1: Tres conceptos principales -->
+            <div class="level-1">
+                <!-- Descargar -->
+                <div class="concept-card download" id="downloadCard" onclick="showDetail('Descarga Segura', 'Siempre descarga WinRAR desde el sitio oficial: www.rarlab.com. Evita sitios dudosos que pueden contener virus o versiones modificadas.')">
+                    <div class="connection-point point-top"></div>
+                    <div class="card-header">
+                        <span class="card-icon">⬇️</span>
+                        <h3 class="card-title">1. Descargar</h3>
+                    </div>
+                    <div class="card-content">
+                        <ul>
+                            <li>Sitio oficial: rarlab.com</li>
+                            <li>Versión en español</li>
+                            <li>64 bits (o 32 si PC es antigua)</li>
+                            <li>Instalación rápida</li>
+                        </ul>
+                        <div class="warning-box">
+                            <strong>⚠️ Cuidado:</strong> No descargues de sitios desconocidos
+                        </div>
+                    </div>
+                    <div class="connection-point point-bottom"></div>
+                </div>
+
+                <!-- Comprimir -->
+                <div class="concept-card compress" id="compressCard" onclick="showDetail('Compresión', 'WinRAR reduce el tamaño de tus archivos para que ocupen menos espacio y sean más fáciles de enviar por correo o guardar en USB.')">
+                    <div class="connection-point point-top"></div>
+                    <div class="card-header">
+                        <span class="card-icon">🗜️</span>
+                        <h3 class="card-title">2. Comprimir</h3>
+                    </div>
+                    <div class="card-content">
+                        <ul>
+                            <li>Reduce tamaño de archivos</li>
+                            <li>Formatos: .rar o .zip</li>
+                            <li>Clic derecho → "Añadir al archivo"</li>
+                            <li>Seleccionar carpeta completa</li>
+                        </ul>
+                        <div class="highlight-box">
+                            💡 <strong>Tip:</strong> ZIP es más compatible, RAR tiene mejor compresión
+                        </div>
+                    </div>
+                    <div class="connection-point point-bottom"></div>
+                </div>
+
+                <!-- Proteger -->
+                <div class="concept-card protect" id="protectCard" onclick="showDetail('Protección', 'La contraseña evita que otros alumnos (de otras secciones) puedan ver o copiar tu trabajo. Sin la clave, el archivo es inútil para ellos.')">
+                    <div class="connection-point point-top"></div>
+                    <div class="card-header">
+                        <span class="card-icon">🛡️</span>
+                        <h3 class="card-title">3. Proteger</h3>
+                    </div>
+                    <div class="card-content">
+                        <ul>
+                            <li>Evita robos de información</li>
+                            <li>Protege trabajos grupales</li>
+                            <li>Seguridad antes de entregar</li>
+                            <li>Privacidad en PCs compartidas</li>
+                        </ul>
+                        <div class="success-box">
+                            ✅ <strong>Ideal para:</strong> Proyectos, exámenes, tareas importantes
+                        </div>
+                    </div>
+                    <div class="connection-point point-bottom"></div>
+                </div>
+            </div>
+
+            <!-- Nivel 2: Tres conceptos complementarios -->
+            <div class="level-2">
+                <!-- Contraseñas -->
+                <div class="concept-card password" id="passwordCard" onclick="showDetail('Contraseñas Seguras', 'Usa formato: Sección + Año + Símbolo. Ejemplo: 4toB2024! o SeccA#2024. NUNCA uses "1234", tu nombre o "contraseña".')">
+                    <div class="connection-point point-top"></div>
+                    <div class="card-header">
+                        <span class="card-icon">🔐</span>
+                        <h3 class="card-title">Contraseñas</h3>
+                    </div>
+                    <div class="card-content">
+                        <ul>
+                            <li>Formato: SecciónAñoSímbolo</li>
+                            <li>Ej: 4toB2024!, SeccA#2024</li>
+                            <li>NO usar: 1234, tu nombre</li>
+                            <li>Cambiar cada mes/proyecto</li>
+                        </ul>
+                        <div class="highlight-box">
+                            📝 <strong>Ejemplos seguros:</strong><br>
+                            • 3roA2024!<br>
+                            • Grupo5$Sec<br>
+                            • SeccB_2024
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Extraer -->
+                <div class="concept-card extract" id="extractCard" onclick="showDetail('Extraer Archivos', 'Para abrir un archivo protegido: 1) Clic derecho → Extraer aquí, 2) Escribe la contraseña, 3) Listo! Solo quien tenga la clave puede ver el contenido.')">
+                    <div class="connection-point point-top"></div>
+                    <div class="card-header">
+                        <span class="card-icon">📂</span>
+                        <h3 class="card-title">Extraer</h3>
+                    </div>
+                    <div class="card-content">
+                        <ul>
+                            <li>Clic derecho → Extraer</li>
+                            <li>Pide contraseña</li>
+                            <li>Solo el profe/ustedes la saben</li>
+                            <li>Acceso inmediato</li>
+                        </ul>
+                        <div class="success-box">
+                            🔓 <strong>El profesor</strong> puede abrirlo con la clave que le diste
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Consejos -->
+                <div class="concept-card tips" id="tipsCard" onclick="showDetail('Consejos Prácticos', 'Siempre guarda una copia sin comprimir por si olvidas la contraseña. Anótala en tu agenda, no en la PC. Activa "Cifrar nombres de archivo" para ocultar también los nombres.')">
+                    <div class="connection-point point-top"></div>
+                    <div class="card-header">
+                        <span class="card-icon">💡</span>
+                        <h3 class="card-title">Consejos</h3>
+                    </div>
+                    <div class="card-content">
+                        <ul>
+                            <li>Guarda copia sin comprimir</li>
+                            <li>Anota clave en tu agenda</li>
+                            <li>Cifrar nombres de archivos</li>
+                            <li>No envíes clave por mismo correo</li>
+                        </ul>
+                        <div class="warning-box">
+                            ⚠️ <strong>Importante:</strong> Si olvidas la contraseña, ¡nadie puede recuperarla!
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección de Pasos Detallados -->
+        <div class="steps-section">
+            <h2 class="steps-title">📋 Guía Paso a Paso</h2>
+            
+            <div class="step-item" onclick="showDetail('Paso 1', 'Busca tu carpeta con el trabajo. Puede estar en Documentos, Escritorio o USB. Asegúrate de que esté completa con todos los archivos.')">
+                <div class="step-number">1</div>
+                <div class="step-content">
+                    <h3>Selecciona tu carpeta</h3>
+                    <p>Busca la carpeta con tu trabajo (Documentos, Escritorio o USB). Verifica que tenga todos los archivos.</p>
+                </div>
+            </div>
+
+            <div class="step-item" onclick="showDetail('Paso 2', 'Coloca el cursor sobre la carpeta, presiona el botón derecho del mouse. En el menú que aparece, busca "Añadir al archivo..." o "Add to archive..."')">
+                <div class="step-number">2</div>
+                <div class="step-content">
+                    <h3>Clic derecho → "Añadir al archivo"</h3>
+                    <p>Presiona el botón derecho sobre la carpeta y selecciona "Añadir al archivo..."</p>
+                </div>
+            </div>
+
+            <div class="step-item" onclick="showDetail('Paso 3', 'En la ventana de WinRAR, busca el botón "Establecer contraseña..." o "Set password...". Es crucial para la seguridad.')">
+                <div class="step-number">3</div>
+                <div class="step-content">
+                    <h3>Clic en "Establecer contraseña"</h3>
+                    <p>En la ventana de WinRAR, busca y presiona el botón de contraseña.</p>
+                </div>
+            </div>
+
+            <div class="step-item" onclick="showDetail('Paso 4', 'Escribe tu contraseña (ej: 4toA2024!), repítela exactamente igual, y MUY IMPORTANTE: marca la casilla "Cifrar nombres de archivo". Esto oculta también los nombres de los archivos dentro.')">
+                <div class="step-number">4</div>
+                <div class="step-content">
+                    <h3>Escribe contraseña y activa "Cifrar nombres"</h3>
+                    <p>Ingresa la clave, repítela, y <strong>marca la casilla "Cifrar nombres de archivo"</strong> ✅</p>
+                </div>
+            </div>
+
+            <div class="step-item" onclick="showDetail('Paso 5', 'Presiona Aceptar en la ventana de contraseña, luego Aceptar en la ventana principal. Se creará un archivo .rar (o .zip) con un icono de libros apilados.')">
+                <div class="step-number">5</div>
+                <div class="step-content">
+                    <h3>Aceptar → Aceptar → ¡Listo!</h3>
+                    <p>Se creará un archivo .rar protegido. Aparecerá junto a tu carpeta original.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla Comparativa -->
+        <div class="steps-section">
+            <h2 class="steps-title">📊 WinRAR vs Carpeta Normal</h2>
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>Característica</th>
+                        <th>WinRAR (.rar)</th>
+                        <th>Carpeta normal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Tamaño</strong></td>
+                        <td>✅ Reduce espacio</td>
+                        <td>❌ Tamaño original</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Contraseña</strong></td>
+                        <td>✅ Protegido</td>
+                        <td>❌ Cualquiera abre</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Envío por correo</strong></td>
+                        <td>✅ Un solo archivo</td>
+                        <td>❌ Hay que comprimir igual</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Seguridad</strong></td>
+                        <td>🔒 Solo con clave</td>
+                        <td>🔓 Acceso libre</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Botones de Acción -->
+        <div class="button-container">
+            <button class="action-button" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+            <button class="action-button" onclick="showDetail('Actividad del Cuaderno', 'Dibuja en tu cuaderno: 1) El mapa conceptual con los 6 conceptos conectados por líneas, 2) Los 5 pasos con viñetas, 3) Escribe 3 ejemplos de contraseñas seguras para tu sección, 4) Dibuja el icono de WinRAR (libros apilados).')">📝 Ver Actividad para Cuaderno</button>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p style="font-size: 1.5rem; margin-bottom: 10px;">📦 🔒 📚 ✏️ 🎓</p>
+            <p>Protege tu trabajo | Respeta el de otros | Aprende con seguridad</p>
+            <p style="margin-top: 10px; font-size: 0.9rem;">Mapa conceptual con conexiones | WinRAR - Compresión y seguridad</p>
+        </div>
+    </div>
+
+    <!-- Popup -->
+    <div class="popup-overlay" onclick="closePopup()"></div>
+    <div class="detail-popup" id="popup">
+        <button class="close-btn" onclick="closePopup()">✕</button>
+        <h3 id="popup-title" style="color: #2c3e50; margin-bottom: 15px; font-size: 1.5rem;"></h3>
+        <p id="popup-content" style="color: #555; line-height: 1.6;"></p>
+    </div>
+
+    <script>
+        // Crear burbujas
+        function createBubbles() {
+            const container = document.getElementById('bubbles');
+            for (let i = 0; i < 15; i++) {
+                const bubble = document.createElement('div');
+                bubble.className = 'bubble';
+                const size = Math.random() * 60 + 20;
+                bubble.style.width = size + 'px';
+                bubble.style.height = size + 'px';
+                bubble.style.left = Math.random() * 100 + '%';
+                bubble.style.animationDelay = Math.random() * 15 + 's';
+                bubble.style.animationDuration = (10 + Math.random() * 10) + 's';
+                container.appendChild(bubble);
+            }
+        }
+
+        // Actualizar líneas SVG según posiciones reales
+        function updateLines() {
+            const containerRect = document.querySelector('.container').getBoundingClientRect();
+            
+            const center = document.getElementById('winrarCenter').getBoundingClientRect();
+            const d1 = document.getElementById('downloadCard').getBoundingClientRect();
+            const d2 = document.getElementById('compressCard').getBoundingClientRect();
+            const d3 = document.getElementById('protectCard').getBoundingClientRect();
+            const d4 = document.getElementById('passwordCard').getBoundingClientRect();
+            const d5 = document.getElementById('extractCard').getBoundingClientRect();
+            const d6 = document.getElementById('tipsCard').getBoundingClientRect();
+            
+            function getPos(rect) {
+                return {
+                    x: rect.left + rect.width / 2 - containerRect.left,
+                    y: rect.top + rect.height / 2 - containerRect.top
+                };
+            }
+            
+            const c = getPos(center);
+            const p1 = getPos(d1);
+            const p2 = getPos(d2);
+            const p3 = getPos(d3);
+            const p4 = getPos(d4);
+            const p5 = getPos(d5);
+            const p6 = getPos(d6);
+            
+            // Líneas desde centro a nivel 1
+            document.getElementById('line1').setAttribute('x1', c.x);
+            document.getElementById('line1').setAttribute('y1', c.y + 60);
+            document.getElementById('line1').setAttribute('x2', p1.x);
+            document.getElementById('line1').setAttribute('y2', p1.y - 80);
+            
+            document.getElementById('line2').setAttribute('x1', c.x);
+            document.getElementById('line2').setAttribute('y1', c.y + 60);
+            document.getElementById('line2').setAttribute('x2', p2.x);
+            document.getElementById('line2').setAttribute('y2', p2.y - 80);
+            
+            document.getElementById('line3').setAttribute('x1', c.x);
+            document.getElementById('line3').setAttribute('y1', c.y + 60);
+            document.getElementById('line3').setAttribute('x2', p3.x);
+            document.getElementById('line3').setAttribute('y2', p3.y - 80);
+            
+            // Líneas desde nivel 1 a nivel 2
+            document.getElementById('line4').setAttribute('x1', p1.x);
+            document.getElementById('line4').setAttribute('y1', p1.y + 80);
+            document.getElementById('line4').setAttribute('x2', p4.x);
+            document.getElementById('line4').setAttribute('y2', p4.y - 80);
+            
+            document.getElementById('line5').setAttribute('x1', p2.x);
+            document.getElementById('line5').setAttribute('y1', p2.y + 80);
+            document.getElementById('line5').setAttribute('x2', p5.x);
+            document.getElementById('line5').setAttribute('y2', p5.y - 80);
+            
+            document.getElementById('line6').setAttribute('x1', p3.x);
+            document.getElementById('line6').setAttribute('y1', p3.y + 80);
+            document.getElementById('line6').setAttribute('x2', p6.x);
+            document.getElementById('line6').setAttribute('y2', p6.y - 80);
+        }
+
+        // Popup functions
+        function showDetail(title, content) {
+            document.getElementById('popup-title').textContent = title;
+            document.getElementById('popup-content').textContent = content;
+            document.getElementById('popup').classList.add('active');
+            document.querySelector('.popup-overlay').classList.add('active');
+        }
+
+        function closePopup() {
+            document.getElementById('popup').classList.remove('active');
+            document.querySelector('.popup-overlay').classList.remove('active');
+        }
+
+        // Event listeners
+        window.addEventListener('load', () => {
+            createBubbles();
+            setTimeout(updateLines, 100);
+        });
+        
+        window.addEventListener('resize', updateLines);
+        document.addEventListener('keydown', (e) => { if(e.key === 'Escape') closePopup(); });
+
+        // Animación scroll
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.style.opacity = '1';
+                    entry.target.style.transform = 'translateY(0)';
+                }
+            });
+        }, { threshold: 0.1 });
+
+        document.querySelectorAll('.step-item').forEach(el => {
+            el.style.opacity = '0';
+            el.style.transform = 'translateY(20px)';
+            el.style.transition = 'all 0.6s ease';
+            observer.observe(el);
+        });
+    </script>
+</body>
+</html>'''
+
+# Mauro Alfredo Marroquin Godines 
+with open('/mnt/kimi/output/mapa_conceptual_winrar.html', 'w', encoding='utf-8') as f:
+    f.write(html_content)
+
+print("✅ Mapa conceptual de WinRAR actualizado con líneas conectoras!")
+print("\n🔗 Estructura de conexiones:")
+print("   WINRAR (centro)")
+print("      ├── ⬇️ Descargar")
+print("      ├── 🗜️ Comprimir")
+print("      └── 🛡️ Proteger")
+print("            │")
+print("            ├── 🔐 Contraseñas")
+print("            ├── 📂 Extraer")
+print("            └── 💡 Consejos")
+print("\n📍 Características:")
+print("   • 6 líneas SVG conectando todos los nodos")
+print("   • Animación de dibujo progresivo")
+print("   • Puntos de conexión visibles (círculos blancos)")
+print("   • Líneas responsivas (se ajustan al tamaño de pantalla)")
+print("   • Conexiones: Centro→Nivel1→Nivel2")
